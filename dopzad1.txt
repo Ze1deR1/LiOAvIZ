@@ -1,0 +1,168 @@
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+#include <locale.h>
+
+#define MAX 50
+
+void generate(int n, int G[MAX][MAX], int probability) {
+    for (int i = 0; i < MAX; i++)
+        for (int j = 0; j < MAX; j++)
+            G[i][j] = 0;
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (rand() % 100 < probability)
+                G[i][j] = G[j][i] = 1;
+        }
+    }
+}
+
+void printMatrix(int n, int G[MAX][MAX]) {
+    if (n == 0) {
+        printf("No vertices.\n");
+        return;
+    }
+
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++)
+            printf("%d ", G[i][j]);
+        printf("\n");
+    }
+}
+
+int main() {
+    setlocale(LC_ALL, "C");
+    srand((unsigned)time(NULL));
+
+    int n1, n2, p1, p2;
+    int G1[MAX][MAX], G2[MAX][MAX], R[MAX][MAX];
+    char choice = 'n';
+
+    do {
+        printf("Enter size of G1 (2..50): ");
+        if (scanf("%d", &n1) != 1) return 1;
+
+        printf("Enter size of G2 (2..50): ");
+        if (scanf("%d", &n2) != 1) return 1;
+
+        if (n1 < 2 || n1 > MAX || n2 < 2 || n2 > MAX) {
+            printf("Invalid sizes!\n\n");
+            continue;
+        }
+
+        printf("Enter edge probability for G1 (0..100): ");
+        if (scanf("%d", &p1) != 1) return 1;
+
+        printf("Enter edge probability for G2 (0..100): ");
+        if (scanf("%d", &p2) != 1) return 1;
+
+        if (p1 < 0 || p1 > 100 || p2 < 0 || p2 > 100) {
+            printf("Invalid probability!\n\n");
+            continue;
+        }
+
+        generate(n1, G1, p1);
+        generate(n2, G2, p2);
+
+        printf("\nG1 (%d vertices):\n", n1);
+        printMatrix(n1, G1);
+
+        printf("\nG2 (%d vertices):\n", n2);
+        printMatrix(n2, G2);
+
+        int minN = n1 < n2 ? n1 : n2;
+        int maxN = n1 > n2 ? n1 : n2;
+
+        // 1. Union
+        printf("\nUnion (%d vertices):\n", maxN);
+
+        for (int i = 0; i < maxN; i++) {
+            for (int j = 0; j < maxN; j++) {
+                int a = (i < n1 && j < n1) ? G1[i][j] : 0;
+                int b = (i < n2 && j < n2) ? G2[i][j] : 0;
+
+                R[i][j] = a | b;
+            }
+        }
+
+        printMatrix(maxN, R);
+
+        // 2. Intersection
+        printf("\nIntersection (%d vertices):\n", minN);
+
+        for (int i = 0; i < minN; i++) {
+            for (int j = 0; j < minN; j++) {
+                R[i][j] = G1[i][j] & G2[i][j];
+            }
+        }
+
+        printMatrix(minN, R);
+
+        // 3. Ring sum
+        printf("\nRing sum:\n");
+
+        for (int i = 0; i < maxN; i++) {
+            for (int j = 0; j < maxN; j++) {
+                int a = (i < n1 && j < n1) ? G1[i][j] : 0;
+                int b = (i < n2 && j < n2) ? G2[i][j] : 0;
+
+                R[i][j] = a ^ b;
+            }
+        }
+
+        printf("Before removing isolated vertices:\n");
+        printMatrix(maxN, R);
+
+        // Find non-isolated vertices
+        int vertices[MAX];
+        int count = 0;
+
+        for (int i = 0; i < maxN; i++) {
+            int isolated = 1;
+
+            for (int j = 0; j < maxN; j++) {
+                if (R[i][j] == 1) {
+                    isolated = 0;
+                    break;
+                }
+            }
+
+            if (!isolated) {
+                vertices[count] = i;
+                count++;
+            }
+        }
+
+        // Build reduced matrix
+        int reduced[MAX][MAX] = { 0 };
+
+        for (int i = 0; i < count; i++) {
+            for (int j = 0; j < count; j++) {
+                reduced[i][j] =
+                    R[vertices[i]][vertices[j]];
+            }
+        }
+
+        printf("\nAfter removing isolated vertices (%d vertices):\n",
+               count);
+        printMatrix(count, reduced);
+
+        printf("\nRemaining original vertex numbers: ");
+        if (count == 0) {
+            printf("none");
+        } else {
+            for (int i = 0; i < count; i++)
+                printf("%d ", vertices[i]);
+        }
+        printf("\n");
+
+        printf("\nGenerate new graphs? (y/n): ");
+        if (scanf(" %c", &choice) != 1) return 1;
+
+
+} while (choice == 'y' || choice == 'Y');
+
+    return 0;
+}
