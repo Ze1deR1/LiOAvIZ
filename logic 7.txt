@@ -1,0 +1,232 @@
+#define _CRT_SECURE_NO_WARNINGS
+#pragma warning(disable: 6031)
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define MAX_VERTICES 10
+
+// 1.1
+void generateAdjacencyMatrix(int matrix[MAX_VERTICES][MAX_VERTICES],
+    int n, float probability) {
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            matrix[i][j] = 0;
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            float r = (float)rand() / (float)RAND_MAX;
+            if (r < probability) {
+                matrix[i][j] = 1;
+                matrix[j][i] = 1;
+            }
+        }
+    }
+}
+
+void printMatrix(int matrix[MAX_VERTICES][MAX_VERTICES], int n) {
+    printf("    ");
+    for (int i = 0; i < n; i++)
+        printf("%2d ", i);
+    printf("\n");
+
+    for (int i = 0; i < n; i++) {
+        printf("%2d: ", i);
+        for (int j = 0; j < n; j++)
+            printf("%2d ", matrix[i][j]);
+        printf("\n");
+    }
+}
+
+// 1.2
+void dfsRecursiveMatrix(int matrix[MAX_VERTICES][MAX_VERTICES],
+    int n, int v, int visited[]) {
+    visited[v] = 1;               // 2.1 — помечаем вершину как посещённую
+    printf("%d ", v + 1);         // 2.2 — выводим вершину (нумерация с 1, как в методичке)
+
+    for (int w = 0; w < n; w++) { // 2.3 — просматриваем строку матрицы смежности
+        if (matrix[v][w] == 1 && !visited[w]) // 2.4 — смежная и ещё не посещённая
+            dfsRecursiveMatrix(matrix, n, w, visited); // 2.7 — рекурсивный вызов
+    }
+}
+
+void startDfsRecursiveMatrix(int matrix[MAX_VERTICES][MAX_VERTICES], int n) {
+    int visited[MAX_VERTICES] = { 0 };
+
+    printf("Traversal order (recursive DFS, matrix): ");
+    for (int v = 0; v < n; v++)          // 1.2 — пока существует «новая» вершина
+        if (!visited[v])                 // 1.3
+            dfsRecursiveMatrix(matrix, n, v, visited);
+    printf("\n");
+}
+
+// 1.3* Списки смежности
+typedef struct Node {
+    int vertex;
+    struct Node* next;
+} Node;
+
+typedef struct {
+    Node* head;
+} AdjList;
+
+void matrixToAdjList(int matrix[MAX_VERTICES][MAX_VERTICES],
+    int n, AdjList adjList[]) {
+    for (int i = 0; i < n; i++)
+        adjList[i].head = NULL;
+
+    // Строим в обратном порядке, чтобы в списке соседи шли по возрастанию
+    // и порядок обхода совпадал с матричным вариантом
+    for (int i = 0; i < n; i++) {
+        for (int j = n - 1; j >= 0; j--) {
+            if (matrix[i][j] == 1) {
+                Node* newNode = (Node*)malloc(sizeof(Node));
+                if (newNode == NULL) {
+                    printf("Memory allocation error!\n");
+                    exit(1);
+                }
+                newNode->vertex = j;
+                newNode->next = adjList[i].head;
+                adjList[i].head = newNode;
+            }
+        }
+    }
+}
+
+void dfsRecursiveList(AdjList adjList[], int v,
+    int visited[]) {
+    visited[v] = 1;
+    printf("%d ", v + 1);
+
+    Node* temp = adjList[v].head;
+    while (temp != NULL) {
+        int w = temp->vertex;
+        if (!visited[w])
+            dfsRecursiveList(adjList, w, visited);
+        temp = temp->next;
+    }
+}
+
+void startDfsRecursiveList(AdjList adjList[], int n) {
+    int visited[MAX_VERTICES] = { 0 };
+
+    printf("Traversal order (recursive DFS, adjacency lists): ");
+    for (int v = 0; v < n; v++)
+        if (!visited[v])
+            dfsRecursiveList(adjList, v, visited);
+    printf("\n");
+}
+
+void freeAdjList(AdjList adjList[], int n) {
+    for (int i = 0; i < n; i++) {
+        Node* current = adjList[i].head;
+        while (current != NULL) {
+            Node* next = current->next;
+            free(current);
+            current = next;
+        }
+        adjList[i].head = NULL;
+    }
+}
+
+// 2* Нерекурсивный DFS по матрице смежности
+void dfsIterativeMatrix(int matrix[MAX_VERTICES][MAX_VERTICES], int n) {
+    int visited[MAX_VERTICES] = { 0 };
+    int stack[MAX_VERTICES];
+
+    printf("Traversal order (iterative DFS, matrix): ");
+
+    for (int start = 0; start < n; start++) {
+        if (visited[start]) continue;
+
+        int top = -1;
+        stack[++top] = start;
+
+        while (top >= 0) {
+            int v = stack[top--];
+
+            if (!visited[v]) {
+                visited[v] = 1;
+                printf("%d ", v + 1);
+
+                // Кладём в стек в обратном порядке,
+                // чтобы первым снимался сосед с меньшим номером
+                for (int w = n - 1; w >= 0; w--) {
+                    if (matrix[v][w] == 1 && !visited[w])
+                        stack[++top] = w;
+                }
+            }
+        }
+    }
+    printf("\n");
+}
+
+int main() {
+    srand((unsigned int)time(NULL));
+
+    char restart;
+
+    do {
+        int n;
+        float probability;
+
+        // Ввод количества вершин
+        int ok = 0;
+        while (!ok) {
+            printf("Enter the number of graph vertices (from 1 to %d): ", MAX_VERTICES);
+            if (scanf("%d", &n) != 1 || n < 1 || n > MAX_VERTICES) {
+                printf("Error! Enter an integer from 1 to %d.\n", MAX_VERTICES);
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF) {}
+            }
+            else {
+                ok = 1;
+            }
+        }
+
+        // Ввод вероятности появления ребра (в процентах)
+        ok = 0;
+        while (!ok) {
+            printf("Enter edge probability in percent (0 - 100): ");
+            if (scanf("%f", &probability) != 1 ||
+                probability < 0.0f || probability > 100.0f) {
+                printf("Error! Enter a number from 0 to 100.\n");
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF) {}
+            }
+            else {
+                ok = 1;
+            }
+        }
+        probability = probability / 100.0f; // Переводим проценты в десятичную дробь
+
+        int matrix[MAX_VERTICES][MAX_VERTICES];
+
+        printf("\n Task 1.1: Generate adjacency matrix \n");
+        generateAdjacencyMatrix(matrix, n, probability);
+        printMatrix(matrix, n);
+        printf("\n");
+
+        printf(" Task 1.2: Recursive DFS (Matrix) \n");
+        startDfsRecursiveMatrix(matrix, n);
+        printf("\n");
+
+        printf(" Task 1.3*: Recursive DFS (Adjacency lists) \n");
+        AdjList adjList[MAX_VERTICES];
+        matrixToAdjList(matrix, n, adjList);
+        startDfsRecursiveList(adjList, n);
+        freeAdjList(adjList, n);
+        printf("\n");
+
+        printf(" Task 2*: Iterative DFS (Matrix) \n");
+        dfsIterativeMatrix(matrix, n);
+
+        printf("\nDo you want to run the program again? (y/n): ");
+        scanf(" %c", &restart);
+
+    } while (restart == 'y' || restart == 'Y');
+
+    printf("Program finished.\n");
+    return 0;
+}

@@ -1,0 +1,334 @@
+#define _CRT_SECURE_NO_WARNINGS
+#pragma warning(disable: 6031)
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define MAX_VERTICES 10
+
+/*1.1 Генерация матрицы смежности (динамическая)*/
+int** createMatrix(int n) {
+    int** matrix = (int**)malloc(n * sizeof(int*));
+    if (matrix == NULL) { printf("Memory allocation error!\n"); exit(1); }
+    for (int i = 0; i < n; i++) {
+        matrix[i] = (int*)malloc(n * sizeof(int));
+        if (matrix[i] == NULL) { printf("Memory allocation error!\n"); exit(1); }
+    }
+    return matrix;
+}
+
+void freeMatrix(int** matrix, int n) {
+    for (int i = 0; i < n; i++) free(matrix[i]);
+    free(matrix);
+}
+
+void generateAdjacencyMatrix(int** matrix, int n, float probability) {
+    for (int i = 0; i < n; i++)
+        for (int j = 0; j < n; j++)
+            matrix[i][j] = 0;
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            float r = (float)rand() / (float)RAND_MAX;
+            if (r < probability) {
+                matrix[i][j] = 1;
+                matrix[j][i] = 1;
+            }
+        }
+    }
+}
+
+void printMatrix(int** matrix, int n) {
+    printf("    ");
+    for (int i = 0; i < n; i++) printf("%2d ", i + 1);
+    printf("\n");
+
+    for (int i = 0; i < n; i++) {
+        printf("%2d: ", i + 1);
+        for (int j = 0; j < n; j++) printf("%2d ", matrix[i][j]);
+        printf("\n");
+    }
+}
+
+/*1.3* Списки смежности (динамические)*/
+typedef struct Node {
+    int vertex;
+    struct Node* next;
+} Node;
+
+typedef struct {
+    Node* head;
+} AdjList;
+
+AdjList* createAdjList(int n) {
+    AdjList* adjList = (AdjList*)malloc(n * sizeof(AdjList));
+    if (adjList == NULL) { printf("Memory allocation error!\n"); exit(1); }
+    for (int i = 0; i < n; i++) adjList[i].head = NULL;
+    return adjList;
+}
+
+void matrixToAdjList(int** matrix, int n, AdjList* adjList) {
+    for (int i = 0; i < n; i++) {
+        for (int j = n - 1; j >= 0; j--) {
+            if (matrix[i][j] == 1) {
+                Node* newNode = (Node*)malloc(sizeof(Node));
+                if (newNode == NULL) { printf("Memory allocation error!\n"); exit(1); }
+                newNode->vertex = j;
+                newNode->next = adjList[i].head;
+                adjList[i].head = newNode;
+            }
+        }
+    }
+}
+
+/*5. Вывод списков смежности*/
+void printAdjList(AdjList* adjList, int n) {
+    printf("Adjacency lists:\n");
+    for (int i = 0; i < n; i++) {
+        printf("%2d: ", i + 1);
+        Node* temp = adjList[i].head;
+        while (temp != NULL) {
+            printf("%d ", temp->vertex + 1);
+            temp = temp->next;
+        }
+        printf("\n");
+    }
+}
+
+void freeAdjList(AdjList* adjList, int n) {
+    for (int i = 0; i < n; i++) {
+        Node* current = adjList[i].head;
+        while (current != NULL) {
+            Node* next = current->next;
+            free(current);
+            current = next;
+        }
+        adjList[i].head = NULL;
+    }
+    free(adjList);
+}
+
+/*1.2 Рекурсивный DFS по матрице*/
+void dfsRecursiveMatrix(int** matrix, int n, int v, int visited[]) {
+    visited[v] = 1;
+    printf("%d ", v + 1);
+
+    for (int w = 0; w < n; w++) {
+        if (matrix[v][w] == 1 && !visited[w])
+            dfsRecursiveMatrix(matrix, n, w, visited);
+    }
+}
+
+void startDfsRecursiveMatrix(int** matrix, int n, int startVertex, int visited[]) {
+    dfsRecursiveMatrix(matrix, n, startVertex, visited);
+}
+
+/*Рекурсивный DFS по спискам*/
+void dfsRecursiveList(AdjList* adjList, int v, int visited[]) {
+    visited[v] = 1;
+    printf("%d ", v + 1);
+
+    Node* temp = adjList[v].head;
+    while (temp != NULL) {
+        int w = temp->vertex;
+        if (!visited[w])
+            dfsRecursiveList(adjList, w, visited);
+        temp = temp->next;
+    }
+}
+
+void startDfsRecursiveList(AdjList* adjList, int n, int startVertex, int visited[]) {
+    dfsRecursiveList(adjList, startVertex, visited);
+}
+
+/*2* Нерекурсивный DFS по матрице*/
+void dfsIterativeMatrix(int** matrix, int n, int startVertex, int visited[]) {
+    int* stack = (int*)malloc(n * n * sizeof(int)); // запас по размеру
+    if (stack == NULL) { printf("Memory allocation error!\n"); exit(1); }
+
+    int top = -1;
+    stack[++top] = startVertex;
+
+    while (top >= 0) {
+        int v = stack[top--];
+
+        if (!visited[v]) {
+            visited[v] = 1;
+            printf("%d ", v + 1);
+
+            for (int w = n - 1; w >= 0; w--) {
+                if (matrix[v][w] == 1 && !visited[w])
+                    stack[++top] = w;
+            }
+        }
+    }
+    free(stack);
+}
+
+/*4. Нерекурсивный DFS по спискам смежности*/
+void dfsIterativeList(AdjList* adjList, int n, int startVertex, int visited[]) {
+    int* stack = (int*)malloc(n * n * sizeof(int));
+    if (stack == NULL) { printf("Memory allocation error!\n"); exit(1); }
+
+    int top = -1;
+    stack[++top] = startVertex;
+
+    while (top >= 0) {
+        int v = stack[top--];
+
+        if (!visited[v]) {
+            visited[v] = 1;
+            printf("%d ", v + 1);
+
+            int* neighbors = (int*)malloc(n * sizeof(int));
+            if (neighbors == NULL) { printf("Memory allocation error!\n"); exit(1); }
+            int count = 0;
+
+            Node* temp = adjList[v].head;
+            while (temp != NULL) {
+                if (!visited[temp->vertex])
+                    neighbors[count++] = temp->vertex;
+                temp = temp->next;
+            }
+
+            for (int i = count - 1; i >= 0; i--)
+                stack[++top] = neighbors[i];
+
+            free(neighbors);
+        }
+    }
+    free(stack);
+}
+
+/*Вспомогательные функции для обхода всей компоненты*/
+void resetVisited(int* visited, int n) {
+    for (int i = 0; i < n; i++) visited[i] = 0;
+}
+
+/*main*/
+int main() {
+    srand((unsigned int)time(NULL));
+
+    char restart;
+
+    do {
+        int n;
+        float probability;
+
+        /* Ввод количества вершин */
+        int ok = 0;
+        while (!ok) {
+            printf("Enter the number of graph vertices (from 1 to %d): ", MAX_VERTICES);
+            if (scanf("%d", &n) != 1 || n < 1 || n > MAX_VERTICES) {
+                printf("Error! Enter an integer from 1 to %d.\n", MAX_VERTICES);
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF) {}
+            }
+            else ok = 1;
+        }
+
+        /* Ввод вероятности появления ребра*/
+        ok = 0;
+        while (!ok) {
+            printf("Enter edge probability in percent (0 - 100): ");
+            if (scanf("%f", &probability) != 1 ||
+                probability < 0.0f || probability > 100.0f) {
+                printf("Error! Enter a number from 0 to 100.\n");
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF) {}
+            }
+            else ok = 1;
+        }
+        probability = probability / 100.0f;
+
+        /* Динамическое выделение матрицы */
+        int** matrix = createMatrix(n);
+
+        printf("\n Task 1.1: Generate adjacency matrix \n");
+        generateAdjacencyMatrix(matrix, n, probability);
+        printMatrix(matrix, n);
+        printf("\n");
+
+        /* Динамическое выделение списков смежности */
+        AdjList* adjList = createAdjList(n);
+        matrixToAdjList(matrix, n, adjList);
+
+        /* 5. Вывод списков смежности */
+        printf(" Task 1.3*: Adjacency lists output \n");
+        printAdjList(adjList, n);
+        printf("\n");
+
+        /* Ввод начальной вершины */
+        int startVertex;
+        ok = 0;
+        while (!ok) {
+            printf("Enter the starting vertex (from 1 to %d): ", n);
+            if (scanf("%d", &startVertex) != 1 || startVertex < 1 || startVertex > n) {
+                printf("Error! Enter an integer from 1 to %d.\n", n);
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF) {}
+            }
+            else ok = 1;
+        }
+        startVertex = startVertex - 1;
+
+        int* visited = (int*)malloc(n * sizeof(int));
+        if (visited == NULL) { printf("Memory allocation error!\n"); exit(1); }
+
+        clock_t start, end;
+        double timeSpent;
+
+        /*1.2 Рекурсивный DFS по матрице*/
+        resetVisited(visited, n);
+        printf("\n Task 1.2: Recursive DFS (Matrix), start = %d \n", startVertex + 1);
+        printf("Traversal order: ");
+        start = clock();
+        startDfsRecursiveMatrix(matrix, n, startVertex, visited);
+        end = clock();
+        timeSpent = (double)(end - start) / CLOCKS_PER_SEC;
+        printf("\nTime: %.8f sec\n\n", timeSpent);
+
+        /*1.3* Рекурсивный DFS по спискам*/
+        resetVisited(visited, n);
+        printf(" Task 1.3*: Recursive DFS (Adjacency lists), start = %d \n", startVertex + 1);
+        printf("Traversal order: ");
+        start = clock();
+        startDfsRecursiveList(adjList, n, startVertex, visited);
+        end = clock();
+        timeSpent = (double)(end - start) / CLOCKS_PER_SEC;
+        printf("\nTime: %.8f sec\n\n", timeSpent);
+
+        /* Нерекурсивный DFS по матрице*/
+        resetVisited(visited, n);
+        printf(" Task 2*: Iterative DFS (Matrix), start = %d \n", startVertex + 1);
+        printf("Traversal order: ");
+        start = clock();
+        dfsIterativeMatrix(matrix, n, startVertex, visited);
+        end = clock();
+        timeSpent = (double)(end - start) / CLOCKS_PER_SEC;
+        printf("\nTime: %.8f sec\n\n", timeSpent);
+
+        /*Нерекурсивный DFS по спискам*/
+        resetVisited(visited, n);
+        printf(" Task 4: Iterative DFS (Adjacency lists), start = %d \n", startVertex + 1);
+        printf("Traversal order: ");
+        start = clock();
+        dfsIterativeList(adjList, n, startVertex, visited);
+        end = clock();
+        timeSpent = (double)(end - start) / CLOCKS_PER_SEC;
+        printf("\nTime: %.8f sec\n\n", timeSpent);
+
+        /* Освобождение памяти */
+        free(visited);
+        freeAdjList(adjList, n);
+        freeMatrix(matrix, n);
+
+        printf("\nDo you want to run the program again? (y/n): ");
+        scanf(" %c", &restart);
+
+    } while (restart == 'y' || restart == 'Y');
+
+    printf("Program finished.\n");
+    return 0;
+}
